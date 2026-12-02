@@ -57,7 +57,7 @@ Un **acceso** = lectura de un bloque del disco. El directorio (inicio, primer bl
 
 En la indexada cada bloque índice guarda `P−1` punteros a datos y 1 puntero al siguiente bloque índice (esquema enlazado de índices); un archivo pequeño usa un solo índice y cuesta 2 accesos.
 
-La enlazada y la indexada **no usan atajos**: el acceso recorre de verdad `next[]` (enlazada) o los bloques índice (indexada), y el resultado se contrasta con el seguimiento por archivo; si no coincidieran el programa aborta. Además, tras cada segundo simulado se verifica la consistencia global del disco.
+En la enlazada, el acceso recorre de verdad la cadena next[] desde el primer bloque, sumando un acceso por cada bloque leído. En la indexada, el bloque físico se obtiene de la lista de bloques del archivo, y el costo se calcula sumando un acceso por cada bloque índice que hay que leer hasta llegar a la entrada k, más uno por el bloque de datos. En ambos casos, el resultado se contrasta con el seguimiento por archivo y, si no coincidiera, el programa aborta. Además, tras cada segundo simulado se verifica la consistencia global del disco.
 
 ## 5. Fragmentación externa
 Se registra tras cada creación, eliminación y evento periódico:
