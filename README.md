@@ -104,16 +104,67 @@ Motivo de término (sin espacio / fragmentación externa), tiempo simulado, util
 | Costo de acceso enlazada vs indexada (cadenas largas, varios índices) | `./simulador 40 1 enlazada 300 900 -v 10 -s 3` y `... indexada ...` |
 | Tiempo real (un archivo cada 2 s) | `./simulador 1 4 contigua 5 60` |
 
-## 9. Ejemplo de ejecución (extracto)
-```
-[t=  30 s] CREAR   archivo_015 (502 KB) -> 126 bloques | bloques [1901-2026] | libres=533 (20.8%) | frag.ext=0.0%
-[t=  30 s] ELIMINAR archivo_001 (434 KB, 109 bloques) -> libera bloques [0-108]
-[t=  30 s] ACCESO  archivo_007 posicion logica 128711 (byte) -> bloque logico 31 -> BLOQUE FISICO 1040 | accesos a disco: 1
-[t=  46 s] CREAR   archivo_023 (593 KB) necesita 149 bloques -> NO SE PUDO ASIGNAR
-*** FIN DE LA SIMULACION: la fragmentacion externa impide la asignacion contigua: archivo_023 necesita 149
-    bloques consecutivos, hay 270 bloques libres pero el hueco mayor es de 129 bloques (4 huecos) ***
-```
+## 9. Ejemplos de ejecución de las tres asignaciones
+Los tres ejemplos usan el mismo disco (1 MB, bloques de 4 KB = 256 bloques), el mismo rango de archivos (5–60 KB) y la misma semilla, así que se crean los mismos archivos y se pueden comparar. Son extractos de la salida real.
 
+### 9.1 Contigua
+```bash
+./simulador 1 4 contigua 5 60 -v 5 -s 2
+```
+```
+[t=  30 s] CREAR   archivo_015 (32 KB) -> 8 bloques | bloques [129-136] | libres=119 (46.5%) | frag.ext=0.0%
+[t=  30 s] ELIMINAR archivo_007 (19 KB, 5 bloques) -> libera bloques [59-63]
+[t=  30 s] ACCESO  archivo_008 posicion logica 5076 (byte) -> bloque logico 1 -> BLOQUE FISICO 65 | accesos a disco: 1
+...
+[t=  40 s] ACCESO  archivo_017 posicion logica 34605 (byte) -> bloque logico 8 -> BLOQUE FISICO 145 | accesos a disco: 1
+  Fragmentacion externa: 24.8%  (bloques libres=105, huecos=4, hueco mayor=79 bloques)
+  Mapa del disco (1 caracter = 1 bloque; '.' libre, letra/numero = archivo):
+        0 |AAAAAAAAAAAAASSS.........CCCDDDDDDDDDDDEEEEEEFFFFFFFFFFFFFFPP...|
+       64 |HHHHHHIIIIIIIJJJJJJJJJJJKKKKKKKLLLLL..............NNNNNNNNNNNNNN|
+      128 |NOOOOOOOOQQQQQQQQQQQRRRRRRRRRRRRRRRTTTTTTTTTTTTTT...............|
+      192 |................................................................|
+...
+[t=  72 s] CREAR   archivo_036 (57 KB) necesita 15 bloques -> NO SE PUDO ASIGNAR
+*** FIN DE LA SIMULACION: la fragmentacion externa impide la asignacion contigua: archivo_036 necesita 15
+    bloques consecutivos, hay 31 bloques libres pero el hueco mayor es de 11 bloques (7 huecos) ***
+```
+Cada archivo ocupa bloques consecutivos y cualquier acceso cuesta 1 lectura. La simulación termina por **fragmentación externa**: hay 31 bloques libres, pero ningún hueco de 15. Resultado: 35 archivos creados, 9 eliminados, promedio de accesos 1,00.
+
+### 9.2 Enlazada
+```bash
+./simulador 1 4 enlazada 5 60 -v 5 -s 2
+```
+```
+[t=  30 s] CREAR   archivo_015 (32 KB) -> 9 bloques (con puntero de 4 B en cada uno) | cadena: 134-142 | libres=113 (44.1%) | frag.ext=0.0%
+[t=  30 s] ELIMINAR archivo_007 (19 KB, 5 bloques) -> libera cadena: 61-65
+[t=  30 s] ACCESO  archivo_008 posicion logica 5076 (byte) -> bloque logico 1 -> BLOQUE FISICO 67 | accesos a disco: 2
+[t=  35 s] ACCESO  archivo_008 posicion logica 18609 (byte) -> bloque logico 4 -> BLOQUE FISICO 70 | accesos a disco: 5
+[t=  40 s] ACCESO  archivo_017 posicion logica 34605 (byte) -> bloque logico 8 -> BLOQUE FISICO 148 | accesos a disco: 9
+...
+*** FIN DE LA SIMULACION: espacio insuficiente: archivo_039 necesita 11 bloques y solo hay 0 libres ***
+```
+Por los 4 B de puntero, un archivo de 32 KB necesita 9 bloques en vez de 8. El acceso al bloque lógico *k* cuesta *k* + 1 lecturas, porque se recorre la cadena. Como sirve cualquier bloque libre, la simulación termina por **espacio insuficiente**. Resultado: 38 archivos creados, 10 eliminados, promedio de accesos 5,10 (máximo 10).
+
+### 9.3 Indexada
+```bash
+./simulador 1 4 indexada 5 60 -v 5 -s 2
+```
+```
+[t=  30 s] CREAR   archivo_015 (32 KB) -> 9 bloques (datos + indice) | indice=[143] datos=[144-151] | libres=104 (40.6%) | frag.ext=0.0%
+[t=  30 s] ELIMINAR archivo_007 (19 KB, 6 bloques) -> libera indice=[65] datos=[66-70]
+[t=  30 s] ACCESO  archivo_008 posicion logica 5076 (byte) -> bloque logico 1 -> BLOQUE FISICO 73 | accesos a disco: 2
+[t=  40 s] ACCESO  archivo_017 posicion logica 34605 (byte) -> bloque logico 8 -> BLOQUE FISICO 158 | accesos a disco: 2
+...
+*** FIN DE LA SIMULACION: espacio insuficiente: archivo_034 necesita 15 bloques y solo hay 11 libres ***
+```
+Cada archivo usa sus bloques de datos más un bloque índice (`@` en el mapa), y el acceso cuesta 2 lecturas (índice + datos) sin importar la posición. Resultado: 33 archivos creados, 8 eliminados, promedio de accesos 2,00.
+
+### 9.4 Comparación
+| | Contigua | Enlazada | Indexada |
+|---|---|---|---|
+| Motivo de término | fragmentación externa | espacio insuficiente | espacio insuficiente |
+| Archivos creados / eliminados | 35 / 9 | 38 / 10 | 33 / 8 |
+| Promedio de accesos | 1,00 | 5,10 | 2,00 |
 ## 10. Pruebas realizadas
 Compilación sin warnings (`-Wall -Wextra -std=c17`, también con `-pedantic`); 60 simulaciones con distintos discos, bloques y semillas bajo AddressSanitizer + UBSan + LeakSanitizer sin errores; verificación de tiempo real (un archivo cada 2 s) y de Ctrl+C; validación de entradas inválidas en ambos modos.
 
