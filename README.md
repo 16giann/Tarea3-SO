@@ -1,0 +1,106 @@
+# Tarea 3 — Simulación de asignación de archivos (contigua, enlazada e indexada)
+
+**Integrantes:** Gianfranco Caleni · Gabriel Guaiquipan
+
+**Video de demostración:** [aqui va el vidio de yt]
+
+Simulador en C (C17) que administra un disco dividido en bloques y aplica uno de tres mecanismos de asignación. Crea archivos cada 2 s, y desde el segundo 30 elimina un archivo y simula un acceso lógico cada 5 s, registrando la fragmentación externa. Termina cuando un archivo nuevo no se puede almacenar y muestra estadísticas finales.
+
+## 1. Compilación
+Con las banderas exigidas por la rúbrica (compila sin warnings en Linux y macOS):
+```bash
+gcc -Wall -Wextra -std=c17 -o simulador simulador.c -lpthread
+```
+o simplemente `make`. Otros objetivos: `make test`, `make asan`, `make clean`.
+
+## 2. Ejecución
+**Modo interactivo** (pide los datos por teclado y valida cada uno):
+```bash
+./simulador
+```
+**Modo por argumentos:**
+```bash
+./simulador DISCO_MB BLOQUE_KB MECANISMO MIN_KB MAX_KB [opciones]
+./simulador 10 4 contigua 50 150
+./simulador 10 4 enlazada 50 150 --velocidad 10
+./simulador 40 1 indexada 300 900 -v 10 -s 3
+```
+| Parámetro | Significado | Validación |
+|---|---|---|
+| `DISCO_MB` | tamaño del disco | entero, 1–1024 |
+| `BLOQUE_KB` | tamaño de cada bloque | entero, 1–1024; el disco debe tener ≥ 8 bloques |
+| `MECANISMO` | `contigua`, `enlazada` o `indexada` (también `1/2/3`, `c/e/i`) | uno de los tres |
+| `MIN_KB`, `MAX_KB` | rango del tamaño aleatorio de los archivos | `1 ≤ MIN ≤ MAX ≤ tamaño del disco` |
+
+Opciones (todas opcionales): `-v/--velocidad X` (1 = tiempo real, 10 = diez veces más rápido; los eventos mantienen su periodicidad en tiempo simulado), `-s/--semilla N` (reproduce una simulación), `-f/--filas N` (filas de la tabla de archivos; 0 = todas; por defecto 12), `-h/--ayuda`. **Ctrl+C** termina y muestra las estadísticas.
+
+Cualquier valor inválido se rechaza con un mensaje: en modo interactivo se vuelve a preguntar; por argumentos el programa termina con código 2.
+
+## 3. Cómo funciona
+1. **Disco:** `nblocks = DISCO_MB·1024 / BLOQUE_KB` bloques. Cada bloque tiene: dueño (`owner`, −1 = libre), tipo (libre / datos / índice) y puntero `next` (usado por la enlazada). Cada archivo guarda además la lista ordenada de sus bloques, lo que permite el seguimiento y ubicación de todos los archivos en todo momento.
+2. **Cada 2 s (t = 2, 4, 6…):** se crea `archivo_NNN` de tamaño aleatorio en `[MIN, MAX]` KB y se asigna según el mecanismo.
+3. **Desde t = 30 s, cada 5 s (30, 35, 40…):** se **elimina** un archivo aleatorio (libera sus bloques) y se simula un **acceso** a una posición lógica (byte) de otro archivo aleatorio, mostrando bloque lógico, **bloque físico** y **accesos** necesarios. Luego se imprime la fragmentación externa, el mapa del disco y la tabla de archivos.
+4. **Término:** si un archivo nuevo no se puede asignar, se detiene e imprime las estadísticas.
+
+La salida es en vivo; el mapa usa `.` para libre y una letra/número por archivo (`@` = bloque índice). Si el disco tiene más de 512 bloques, cada carácter resume varios (`.` libre, `+` parcial, `#` lleno).
+
+## 4. Los tres mecanismos
+Un **acceso** = lectura de un bloque del disco. El directorio (inicio, primer bloque, primer índice) se asume en memoria y no se cuenta. Un puntero ocupa 4 bytes.
+
+| | Contigua | Enlazada | Indexada |
+|---|---|---|---|
+| Bloques que ocupa un archivo | `⌈tamaño / B⌉` consecutivos | `⌈tamaño / (B−4)⌉` (4 B de puntero por bloque) | `d = ⌈tamaño / B⌉` de datos + `⌈d / (P−1)⌉` índices, con `P = B/4` |
+| Política | primer ajuste (*first-fit*) | primeros bloques libres | primeros bloques libres |
+| Overhead | ninguno | 4 B por bloque | bloques índice |
+| Acceso al bloque lógico `k` | 1 (inicio + k) | **k + 1** (recorre la cadena leyendo punteros) | **⌊k/(P−1)⌋ + 2** (índices encadenados + bloque de datos) |
+| Falla si | no hay hueco contiguo | no hay bloques libres suficientes | no hay bloques libres suficientes |
+
+En la indexada cada bloque índice guarda `P−1` punteros a datos y 1 puntero al siguiente bloque índice (esquema enlazado de índices); un archivo pequeño usa un solo índice y cuesta 2 accesos.
+
+La enlazada y la indexada **no usan atajos**: el acceso recorre de verdad `next[]` (enlazada) o los bloques índice (indexada), y el resultado se contrasta con el seguimiento por archivo; si no coincidieran el programa aborta. Además, tras cada segundo simulado se verifica la consistencia global del disco.
+
+## 5. Fragmentación externa
+Se registra tras cada creación, eliminación y evento periódico:
+
+`frag. externa (%) = (bloques libres − hueco libre más grande) / bloques libres × 100`
+
+(0 % = todo el espacio libre está junto; alto = el espacio libre está disperso en huecos pequeños). Se informan también cantidad de huecos y hueco mayor. En contigua puede **impedir** una asignación (la simulación termina con ese motivo, indicando que había espacio total suficiente); en enlazada e indexada cualquier bloque libre sirve, así que solo se registra. El registro completo queda en `fragmentacion.csv` (t, libres, huecos, hueco mayor, fragmentación, utilización).
+
+## 6. Estadísticas finales
+Motivo de término (sin espacio / fragmentación externa), tiempo simulado, utilización (bloques ocupados, de datos, overhead de punteros o índices, máxima y promedio), archivos creados/eliminados/activos, fragmentación externa (final, máxima, promedio), fragmentación interna y promedio y máximo de accesos para localizar bloques.
+
+## 7. Decisiones de diseño y supuestos
+- Los tamaños de archivo se definen en **KB** (enteros) y se eligen con distribución uniforme.
+- Los eventos de t = 30, 35, … ocurren después de la creación del mismo segundo, en el orden: eliminar → acceder.
+- Un archivo que no cabe termina la simulación aun cuando uno más pequeño sí cabría (según el enunciado).
+- La simulación avanza por segundos simulados en un solo hilo; el factor de velocidad solo escala la espera real, no el modelo.
+- Se usa primer ajuste para contigua por simplicidad y porque es el criterio más habitual.
+
+## 8. Parámetros sugeridos para probar
+| Objetivo | Comando |
+|---|---|
+| Ver el mapa bloque a bloque (≤ 512 bloques) | `./simulador 1 4 contigua 5 60 -v 10 -s 2` (también `enlazada`, `indexada`) |
+| Contigua terminando por fragmentación externa | `./simulador 10 4 contigua 50 150 -v 20 -s 1` |
+| Costo de acceso enlazada vs indexada (cadenas largas, varios índices) | `./simulador 40 1 enlazada 300 900 -v 10 -s 3` y `... indexada ...` |
+| Tiempo real (un archivo cada 2 s) | `./simulador 1 4 contigua 5 60` |
+
+## 9. Ejemplo de ejecución (extracto)
+```
+[t=  30 s] CREAR   archivo_015 (502 KB) -> 126 bloques | bloques [1901-2026] | libres=533 (20.8%) | frag.ext=0.0%
+[t=  30 s] ELIMINAR archivo_001 (434 KB, 109 bloques) -> libera bloques [0-108]
+[t=  30 s] ACCESO  archivo_007 posicion logica 128711 (byte) -> bloque logico 31 -> BLOQUE FISICO 1040 | accesos a disco: 1
+[t=  46 s] CREAR   archivo_023 (593 KB) necesita 149 bloques -> NO SE PUDO ASIGNAR
+*** FIN DE LA SIMULACION: la fragmentacion externa impide la asignacion contigua: archivo_023 necesita 149
+    bloques consecutivos, hay 270 bloques libres pero el hueco mayor es de 129 bloques (4 huecos) ***
+```
+
+## 10. Pruebas realizadas
+Compilación sin warnings (`-Wall -Wextra -std=c17`, también con `-pedantic`); 60 simulaciones con distintos discos, bloques y semillas bajo AddressSanitizer + UBSan + LeakSanitizer sin errores; verificación de tiempo real (un archivo cada 2 s) y de Ctrl+C; validación de entradas inválidas en ambos modos.
+
+## 11. Estructura
+```
+simulador.c   código fuente completo (un solo archivo, comentado por secciones)
+Makefile      compilación y objetivos de prueba
+README.md     este documento
+.gitignore
+```

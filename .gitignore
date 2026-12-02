@@ -1,0 +1,5 @@
+simulador
+simulador_asan
+fragmentacion.csv
+*.dSYM/
+.DS_Store
