@@ -1,34 +1,3 @@
-/*
- * simulador.c - Simulacion de asignacion de archivos en disco
- *               (contigua, enlazada e indexada)
- *
- * Tarea 3, Sistemas Operativos.
- *
- * Compilacion (banderas de la rubrica):
- *     gcc -Wall -Wextra -std=c17 -o simulador simulador.c -lpthread
- *
- * Uso:
- *     ./simulador modo interactivo (pide los datos por teclado)
- *     ./simulador DISCO_MB BLOQUE_KB MECANISMO MIN_KB MAX_KB [opciones]
- *         MECANISMO = contigua | enlazada | indexada
- *     opciones:  -v, --velocidad X   factor de velocidad (1 = tiempo real, 10 = 10 veces mas rapido)
- *                -s, --semilla N     semilla aleatoria (reproducibilidad)
- *                -f, --filas N       filas de la tabla de archivos (0 = todas), por defecto 12
- *                -h, --ayuda
- *
- * MODELO DE LA SIMULACION
- *   - El disco se divide en bloques; se lleva el registro de cada bloque (libre u ocupado,
- *     a que archivo pertenece y si es de datos o de indice).
- *   - Cada 2 s se crea un archivo de tamano aleatorio dentro del rango dado.
- *   - Desde el segundo 30, cada 5 s: se elimina un archivo al azar y se simula el acceso a una
- *     posicion logica de otro archivo al azar (se muestra el bloque fisico y los accesos).
- *   - La simulacion termina cuando un archivo nuevo no cabe (sin espacio, o fragmentacion
- *     externa en asignacion contigua). Se imprimen las estadisticas finales.
- *   - "Acceso" = lectura de un bloque del disco. El directorio (inicio/longitud, primer bloque,
- *     primer bloque indice) se supone en memoria y no se cuenta.
- *   - Un puntero ocupa PTR_SIZE = 4 bytes.
- */
-
 #define _POSIX_C_SOURCE 200809L
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE
