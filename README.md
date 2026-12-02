@@ -35,6 +35,7 @@ o simplemente `make`. Otros objetivos: `make test`, `make asan`, `make clean`.
 Opciones (todas opcionales): `-v/--velocidad X` (1 = tiempo real, 10 = diez veces más rápido; los eventos mantienen su periodicidad en tiempo simulado), `-s/--semilla N` (reproduce una simulación), `-f/--filas N` (filas de la tabla de archivos; 0 = todas; por defecto 12), `-h/--ayuda`. **Ctrl+C** termina y muestra las estadísticas.
 
 Cualquier valor inválido se rechaza con un mensaje: en modo interactivo se vuelve a preguntar; por argumentos el programa termina con código 2.
+
 **Ejemplos de validación**
 
 Por argumentos (el programa muestra el error y termina):
@@ -165,6 +166,7 @@ Cada archivo usa sus bloques de datos más un bloque índice (`@` en el mapa), y
 | Motivo de término | fragmentación externa | espacio insuficiente | espacio insuficiente |
 | Archivos creados / eliminados | 35 / 9 | 38 / 10 | 33 / 8 |
 | Promedio de accesos | 1,00 | 5,10 | 2,00 |
+
 ## 10. Pruebas realizadas
 Compilación sin warnings (`-Wall -Wextra -std=c17`, también con `-pedantic`); 60 simulaciones con distintos discos, bloques y semillas bajo AddressSanitizer + UBSan + LeakSanitizer sin errores; verificación de tiempo real (un archivo cada 2 s) y de Ctrl+C; validación de entradas inválidas en ambos modos.
 
