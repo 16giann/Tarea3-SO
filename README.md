@@ -2,7 +2,7 @@
 
 **Integrantes:** Gianfranco Caleni · Gabriel Guaiquipan
 
-**Video de demostración:** [aqui va el vidio de yt]
+**Video de demostración:** https://youtu.be/Vi8uOmBHyg4
 
 Simulador en C (C17) que administra un disco dividido en bloques y aplica uno de tres mecanismos de asignación. Crea archivos cada 2 s, y desde el segundo 30 elimina un archivo y simula un acceso lógico cada 5 s, registrando la fragmentación externa. Termina cuando un archivo nuevo no se puede almacenar y muestra estadísticas finales.
 
