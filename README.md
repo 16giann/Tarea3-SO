@@ -35,6 +35,26 @@ o simplemente `make`. Otros objetivos: `make test`, `make asan`, `make clean`.
 Opciones (todas opcionales): `-v/--velocidad X` (1 = tiempo real, 10 = diez veces más rápido; los eventos mantienen su periodicidad en tiempo simulado), `-s/--semilla N` (reproduce una simulación), `-f/--filas N` (filas de la tabla de archivos; 0 = todas; por defecto 12), `-h/--ayuda`. **Ctrl+C** termina y muestra las estadísticas.
 
 Cualquier valor inválido se rechaza con un mensaje: en modo interactivo se vuelve a preguntar; por argumentos el programa termina con código 2.
+**Ejemplos de validación**
+
+Por argumentos (el programa muestra el error y termina):
+```
+$ ./simulador 10 4 foo 50 150
+error: mecanismo 'foo' invalido (use contigua, enlazada o indexada)
+
+$ ./simulador 10 4 contigua 150 50
+error: el tamano maximo (50 KB) no puede ser menor que el minimo (150 KB)
+```
+
+En modo interactivo (vuelve a preguntar hasta recibir un valor válido):
+```
+Mecanismo de asignacion (1 = contigua, 2 = enlazada, 3 = indexada, o su nombre): foo
+  >> Opcion invalida: escriba contigua, enlazada, indexada (o 1, 2, 3).
+Mecanismo de asignacion (1 = contigua, 2 = enlazada, 3 = indexada, o su nombre): contigua
+Tamano MINIMO de los archivos (KB) [1 - 10240]: 150
+Tamano MAXIMO de los archivos (KB) [150 - 10240]: 50
+  >> Valor invalido: debe ser un numero entero entre 150 y 10240.
+```
 
 ## 3. Cómo funciona
 1. **Disco:** `nblocks = DISCO_MB·1024 / BLOQUE_KB` bloques. Cada bloque tiene: dueño (`owner`, −1 = libre), tipo (libre / datos / índice) y puntero `next` (usado por la enlazada). Cada archivo guarda además la lista ordenada de sus bloques, lo que permite el seguimiento y ubicación de todos los archivos en todo momento.
